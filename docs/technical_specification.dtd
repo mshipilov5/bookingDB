@@ -1,0 +1,139 @@
+<!ELEMENT technicalSpecification (
+        projectInfo,
+        systemPurpose,
+        users,
+        functionalRequirements,
+        userStories,
+        nonFunctionalRequirements,
+        businessRules,
+        dataModel,
+        transactions,
+        technologyStack
+        )>
+
+<!ELEMENT projectInfo (
+        projectName,
+        version,
+        description
+        )>
+
+<!ELEMENT projectName (#PCDATA)>
+<!ELEMENT version (#PCDATA)>
+<!ELEMENT description (#PCDATA)>
+
+<!ELEMENT systemPurpose (#PCDATA)>
+
+<!ELEMENT users (userRole+)>
+
+<!ATTLIST userRole id ID #REQUIRED>
+<!ELEMENT userRole (
+        roleName,
+        roleDescription,
+        permissions
+        )>
+
+<!ELEMENT roleName (#PCDATA)>
+<!ELEMENT roleDescription (#PCDATA)>
+<!ELEMENT permissions (permission+)>
+<!ELEMENT permission (#PCDATA)>
+
+<!ELEMENT functionalRequirements (requirement+)>
+
+<!ELEMENT requirement (
+        requirementName,
+        requirementDescription,
+        acceptanceCriteria
+        )>
+
+<!ATTLIST requirement
+        id ID #REQUIRED
+        priority (high | medium | low) #REQUIRED
+        >
+
+<!ELEMENT requirementName (#PCDATA)>
+<!ELEMENT requirementDescription (#PCDATA)>
+<!ELEMENT acceptanceCriteria (#PCDATA)>
+
+<!ELEMENT nonFunctionalRequirements (nonFunctionalRequirement+)>
+
+<!ELEMENT nonFunctionalRequirement (
+        requirementName,
+        requirementDescription
+        )>
+
+<!ATTLIST nonFunctionalRequirement
+        id ID #REQUIRED
+        category (security | performance | reliability | usability | compatibility) #REQUIRED
+        >
+
+<!ELEMENT businessRules (rule+)>
+
+<!ELEMENT rule (
+        ruleName,
+        ruleDescription
+        )>
+
+<!ATTLIST rule
+        id ID #REQUIRED
+        >
+
+<!ELEMENT ruleName (#PCDATA)>
+<!ELEMENT ruleDescription (#PCDATA)>
+
+<!ELEMENT dataModel (entity+)>
+
+<!ELEMENT entity (
+        entityName,
+        fields,
+        relations?
+        )>
+
+<!ATTLIST entity
+        name ID #REQUIRED
+        >
+
+<!ELEMENT entityName (#PCDATA)>
+<!ELEMENT fields (field+)>
+
+<!ELEMENT field (#PCDATA)>
+
+<!ATTLIST field
+        name CDATA #REQUIRED
+        type CDATA #REQUIRED
+        primaryKey (yes | no) "no"
+        nullable (yes | no) "yes"
+        >
+
+<!ELEMENT relations (relation+)>
+<!ELEMENT relation (#PCDATA)>
+
+<!ATTLIST relation
+        type (one-to-one | one-to-many | many-to-one | many-to-many) #REQUIRED
+        target IDREF #REQUIRED
+        field CDATA #IMPLIED
+        via IDREF #IMPLIED
+        >
+
+<!ELEMENT technologyStack (
+        backend,
+        database,
+        orm,
+        deployment
+        )>
+
+<!ELEMENT backend (#PCDATA)>
+<!ELEMENT database (#PCDATA)>
+<!ELEMENT orm (#PCDATA)>
+<!ELEMENT deployment (#PCDATA)>
+
+<!ATTLIST requirement endpoint CDATA #REQUIRED>
+<!ELEMENT userStories (story+)>
+<!ELEMENT story (#PCDATA)>
+<!ATTLIST story id ID #REQUIRED role IDREF #REQUIRED requirement IDREF #REQUIRED>
+
+<!ELEMENT transactions (transaction+)>
+<!ELEMENT transaction (operation, success, failure)>
+<!ATTLIST transaction id ID #REQUIRED name CDATA #REQUIRED kind (explicit | statement) #REQUIRED>
+<!ELEMENT operation (#PCDATA)>
+<!ELEMENT success (#PCDATA)>
+<!ELEMENT failure (#PCDATA)>

@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE technicalSpecification SYSTEM "technical_specification.dtd">
+<technicalSpecification>
+    <projectInfo>
+        <projectName>bookingDB</projectName>
+        <version>2.0</version>
+        <description>Веб-приложение для поиска и бронирования учебных аудиторий.</description>
+    </projectInfo>
+    <systemPurpose>Помочь группе найти свободную аудиторию с подходящим оснащением и исключить двойное бронирование. Дать администратору возможность поддерживать каталог и отслеживать изменения.</systemPurpose>
+    <users>
+        <userRole id="guest">
+            <roleName>Гость</roleName>
+            <roleDescription>Посетитель без действующей сессии. Отдельная роль в БД не создаётся.</roleDescription>
+            <permissions>
+                <permission>Просмотр каталога и поиск свободных аудиторий</permission>
+                <permission>Регистрация и вход</permission>
+            </permissions>
+        </userRole>
+        <userRole id="student">
+            <roleName>Студент</roleName>
+            <roleDescription>Пользователь с действующей сессией.</roleDescription>
+            <permissions>
+                <permission>Поиск и бронирование аудиторий</permission>
+                <permission>Просмотр и отмена собственных броней</permission>
+                <permission>Просмотр своего профиля и выход</permission>
+            </permissions>
+        </userRole>
+        <userRole id="admin">
+            <roleName>Администратор</roleName>
+            <roleDescription>Пользователь с правами студента и доступом к управлению каталогом.</roleDescription>
+            <permissions>
+                <permission>Просмотр, создание и мягкое удаление аудиторий</permission>
+                <permission>Изменение оснащения</permission>
+                <permission>Просмотр журнала изменений</permission>
+            </permissions>
+        </userRole>
+    </users>
+    <functionalRequirements>
+        <requirement id="FR1" priority="high" endpoint="GET /api/rooms">
+            <requirementName>Поиск аудиторий</requirementName>
+            <requirementDescription>Отбирать свободные аудитории по времени, вместимости, корпусу и всем выбранным видам оборудования.</requirementDescription>
+            <acceptanceCriteria>При поиске на 10 человек в Главном корпусе с проектором и доской на свободное время из начального набора подходят 305 и 307. Аудитория 203 исключается.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR2" priority="high" endpoint="POST /api/bookings">
+            <requirementName>Создание брони</requirementName>
+            <requirementDescription>Определять владельца по сессии, проверять дату, вместимость и отсутствие пересечения.</requirementDescription>
+            <acceptanceCriteria>При двух одновременных пересекающихся заявках на одну свободную аудиторию одна получает 201, другая 409. В базе одна бронь.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR3" priority="high" endpoint="POST /api/bookings/{id}/cancel">
+            <requirementName>Отмена брони</requirementName>
+            <requirementDescription>Сохранять время отмены собственной брони без удаления истории.</requirementDescription>
+            <acceptanceCriteria>Повторная отмена своей брони возвращает 204. Чужая бронь недоступна с кодом 404. Отменённая бронь не мешает поиску.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR4" priority="high" endpoint="POST /api/register">
+            <requirementName>Регистрация</requirementName>
+            <requirementDescription>Создавать пользователя с ролью student и открывать сессию. Логин после удаления крайних пробелов содержит от 1 до 40 символов. Пароль содержит минимум 8 символов и занимает до 72 байт.</requirementDescription>
+            <acceptanceCriteria>Новый логин даёт 201 и cookie. Повторный логин при регистрации даёт 409. Роль нельзя указать в запросе.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR5" priority="high" endpoint="POST /api/login">
+            <requirementName>Вход</requirementName>
+            <requirementDescription>Проверять логин и пароль и выдавать сессию на 24 часа.</requirementDescription>
+            <acceptanceCriteria>Верные данные дают 200 и cookie booking_session. Неверный пароль допустимой длины даёт 401.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR6" priority="medium" endpoint="GET /api/me">
+            <requirementName>Текущий профиль</requirementName>
+            <requirementDescription>Возвращать идентификатор, логин и роль владельца сессии.</requirementDescription>
+            <acceptanceCriteria>При действующей сессии ответ содержит данные профиля без хеша пароля. При истёкшей сессии возвращается 401.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR7" priority="high" endpoint="POST /api/logout">
+            <requirementName>Выход</requirementName>
+            <requirementDescription>Удалять текущую сессию и сбрасывать её cookie.</requirementDescription>
+            <acceptanceCriteria>После выхода сервер возвращает 204. Старая cookie больше не даёт доступ к профилю.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR8" priority="medium" endpoint="GET /api/catalog">
+            <requirementName>Справочники поиска</requirementName>
+            <requirementDescription>Предоставлять уникальные названия корпусов с действующими аудиториями и справочник оборудования.</requirementDescription>
+            <acceptanceCriteria>После начальной загрузки доступны два корпуса и пять видов оснащения.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR9" priority="high" endpoint="GET /api/bookings">
+            <requirementName>Мои брони</requirementName>
+            <requirementDescription>Показывать свои активные и отменённые брони по убыванию времени начала и идентификатора.</requirementDescription>
+            <acceptanceCriteria>В истории есть номер и корпус даже после мягкого удаления аудитории. Брони других пользователей отсутствуют.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR10" priority="medium" endpoint="GET /api/admin/rooms">
+            <requirementName>Каталог администратора</requirementName>
+            <requirementDescription>Выводить все действующие аудитории с оборудованием независимо от занятости.</requirementDescription>
+            <acceptanceCriteria>В списке остаётся занятая аудитория. Удалённая скрыта.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR11" priority="high" endpoint="POST /api/admin/rooms">
+            <requirementName>Добавление аудитории</requirementName>
+            <requirementDescription>Сохранять корпус, номер, вместимость и комплект оборудования.</requirementDescription>
+            <acceptanceCriteria>Новая аудитория получает идентификатор и код 201. Дубликат номера в этом же корпусе даёт 409.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR12" priority="high" endpoint="PUT /api/admin/rooms/{id}/equipment">
+            <requirementName>Замена оснащения</requirementName>
+            <requirementDescription>Заменять весь набор позиций аудитории. Пустой список снимает всё оборудование.</requirementDescription>
+            <acceptanceCriteria>При успехе возвращается 204. Неизвестный вид или повтор идентификатора даёт 400, прежний набор сохраняется.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR13" priority="high" endpoint="DELETE /api/admin/rooms/{id}">
+            <requirementName>Удаление из каталога</requirementName>
+            <requirementDescription>Заполнять deleted_at без физического удаления строки и связанных броней.</requirementDescription>
+            <acceptanceCriteria>После ответа 204 аудитория скрыта из поиска. Повторное удаление даёт 404.</acceptanceCriteria>
+        </requirement>
+        <requirement id="FR14" priority="medium" endpoint="GET /api/admin/journal">
+            <requirementName>Журнал изменений</requirementName>
+            <requirementDescription>Показывать до 100 последних записей по убыванию идентификатора, включая автора, операцию, таблицу, время и снимки данных.</requirementDescription>
+            <acceptanceCriteria>После отмены видна операция UPDATE с изменением cancelled_at. Студент получает 403. При отсутствии имени отображается «Система».</acceptanceCriteria>
+        </requirement>
+    </functionalRequirements>
+    <userStories>
+        <story id="US1" role="guest" requirement="FR1">Как гость, я хочу найти помещение с проектором и доской, чтобы провести занятие для десяти человек.</story>
+        <story id="US2" role="student" requirement="FR2">Как студент, я хочу закрепить аудиторию за своей группой, чтобы её случайно не заняли на то же время.</story>
+        <story id="US3" role="student" requirement="FR3">Как студент, я хочу отменить встречу, чтобы освободить время для других групп.</story>
+        <story id="US4" role="guest" requirement="FR4">Как гость, я хочу зарегистрироваться, чтобы создавать брони от своего имени.</story>
+        <story id="US5" role="guest" requirement="FR5">Как гость, я хочу войти в свой аккаунт, чтобы получить доступ к моим встречам.</story>
+        <story id="US6" role="student" requirement="FR6">Как студент, я хочу видеть активный профиль, чтобы проверить, от чьего имени я бронирую.</story>
+        <story id="US7" role="student" requirement="FR7">Как студент, я хочу завершить сеанс на общем компьютере, чтобы закрыть доступ к моим броням.</story>
+        <story id="US8" role="guest" requirement="FR8">Как гость, я хочу видеть доступные корпуса и оборудование, чтобы выбрать фильтры без ручного ввода.</story>
+        <story id="US9" role="student" requirement="FR9">Как студент, я хочу просмотреть свои встречи, чтобы уточнить место и время.</story>
+        <story id="US10" role="admin" requirement="FR10">Как администратор, я хочу видеть весь каталог, чтобы сверить оснащение даже занятых помещений.</story>
+        <story id="US11" role="admin" requirement="FR11">Как администратор, я хочу внести новую аудиторию, чтобы студенты могли её найти.</story>
+        <story id="US12" role="admin" requirement="FR12">Как администратор, я хочу обновить список техники, чтобы результаты поиска соответствовали оснащению.</story>
+        <story id="US13" role="admin" requirement="FR13">Как администратор, я хочу убрать закрытую аудиторию, чтобы исключить новые брони.</story>
+        <story id="US14" role="admin" requirement="FR14">Как администратор, я хочу видеть, кто и когда изменил данные, чтобы разобраться в спорной отмене.</story>
+    </userStories>
+    <nonFunctionalRequirements>
+        <nonFunctionalRequirement id="NFR1" category="security">
+            <requirementName>Контроль доступа</requirementName>
+            <requirementDescription>Сервер проверяет сессию и роль. Закрытые операции без сессии возвращают 401, административные операции для студента возвращают 403.</requirementDescription>
+        </nonFunctionalRequirement>
+        <nonFunctionalRequirement id="NFR2" category="reliability">
+            <requirementName>Согласованность расписания</requirementName>
+            <requirementDescription>Ограничение bookings_no_overlap с индексом GiST запрещает пересечение активных броней одной аудитории.</requirementDescription>
+        </nonFunctionalRequirement>
+        <nonFunctionalRequirement id="NFR3" category="security">
+            <requirementName>Хранение учётных данных</requirementName>
+            <requirementDescription>Пароли хранятся как хеши bcrypt, токены сессий — как хеши SHA-256. Cookie имеет атрибуты HttpOnly и SameSite=Strict, при TLS также Secure.</requirementDescription>
+        </nonFunctionalRequirement>
+        <nonFunctionalRequirement id="NFR4" category="performance">
+            <requirementName>Ограничение ресурсов</requirementName>
+            <requirementDescription>Пул допускает до 10 открытых соединений, из них до 5 простаивающих. Тайм-аут контекста API составляет 5 секунд. На подключение и миграции отводится 15 секунд.</requirementDescription>
+        </nonFunctionalRequirement>
+    </nonFunctionalRequirements>
+    <businessRules>
+        <rule id="BR1">
+            <ruleName>Границы встреч</ruleName>
+            <ruleDescription>Начало входит в интервал, конец исключается. Встречи 14:00–15:00 и 15:00–16:00 допустимы в одной аудитории.</ruleDescription>
+        </rule>
+        <rule id="BR2">
+            <ruleName>Владелец</ruleName>
+            <ruleDescription>Пользователь любой роли отменяет только собственную бронь.</ruleDescription>
+        </rule>
+        <rule id="BR3">
+            <ruleName>Расписание</ruleName>
+            <ruleDescription>Понедельник–суббота, с 08:00 до 19:00 по Москве в пределах одного дня. Начало должно быть в будущем и раньше окончания.</ruleDescription>
+        </rule>
+        <rule id="BR4">
+            <ruleName>Вместимость</ruleName>
+            <ruleDescription>Число участников положительно и не превышает число мест.</ruleDescription>
+        </rule>
+        <rule id="BR5">
+            <ruleName>Каталог</ruleName>
+            <ruleDescription>В действующем каталоге уникальна пара из корпуса и номера. Вместимость положительна. Длина названия корпуса до 120 символов, номера до 30 символов.</ruleDescription>
+        </rule>
+        <rule id="BR6">
+            <ruleName>Оснащение</ruleName>
+            <ruleDescription>Количество по каждой позиции от 1 до 10 000. Ноль в интерфейсе исключает позицию из передаваемого списка. Повторяющиеся фильтры поиска учитываются один раз.</ruleDescription>
+        </rule>
+        <rule id="BR7">
+            <ruleName>Аудит</ruleName>
+            <ruleDescription>После INSERT, UPDATE или DELETE в bookings, rooms или room_equipment триггер log_change сохраняет событие в той же транзакции. При откате событие также отменяется.</ruleDescription>
+        </rule>
+    </businessRules>
+    <dataModel>
+        <entity name="users">
+            <entityName>Пользователи</entityName>
+            <fields>
+                <field name="id" type="bigint" nullable="no" primaryKey="yes">Идентификатор</field>
+                <field name="name" type="text" nullable="no" primaryKey="no">Уникальный логин</field>
+                <field name="role" type="text" nullable="no" primaryKey="no">Роль student или admin</field>
+                <field name="password_hash" type="text" nullable="yes" primaryKey="no">Хеш пароля. У старых демонстрационных профилей может отсутствовать</field>
+            </fields>
+        </entity>
+        <entity name="sessions">
+            <entityName>Сессии</entityName>
+            <fields>
+                <field name="token_hash" type="text" nullable="no" primaryKey="yes">Хеш токена</field>
+                <field name="user_id" type="bigint" nullable="no" primaryKey="no">Пользователь</field>
+                <field name="expires_at" type="timestamptz" nullable="no" primaryKey="no">Срок действия</field>
+            </fields>
+            <relations>
+                <relation type="many-to-one" target="users" field="user_id">При физическом удалении пользователя сессии удаляются каскадно.</relation>
+            </relations>
+        </entity>
+        <entity name="rooms">
+            <entityName>Аудитории</entityName>
+            <fields>
+                <field name="id" type="bigint" nullable="no" primaryKey="yes">Идентификатор</field>
+                <field name="building" type="text" nullable="no" primaryKey="no">Корпус</field>
+                <field name="number" type="text" nullable="no" primaryKey="no">Номер аудитории</field>
+                <field name="capacity" type="integer" nullable="no" primaryKey="no">Число мест</field>
+                <field name="deleted_at" type="timestamptz" nullable="yes" primaryKey="no">Момент мягкого удаления</field>
+            </fields>
+            <relations>
+                <relation type="many-to-many" target="equipment" via="room_equipment">В аудитории может быть несколько видов техники, каждый вид встречается в разных аудиториях.</relation>
+            </relations>
+        </entity>
+        <entity name="equipment">
+            <entityName>Оборудование</entityName>
+            <fields>
+                <field name="id" type="bigint" nullable="no" primaryKey="yes">Идентификатор</field>
+                <field name="name" type="text" nullable="no" primaryKey="no">Уникальное название вида</field>
+            </fields>
+        </entity>
+        <entity name="room_equipment">
+            <entityName>Оснащение аудиторий</entityName>
+            <fields>
+                <field name="room_id" type="bigint" nullable="no" primaryKey="yes">Аудитория</field>
+                <field name="equipment_id" type="bigint" nullable="no" primaryKey="yes">Вид оборудования</field>
+                <field name="quantity" type="integer" nullable="no" primaryKey="no">Число единиц в аудитории</field>
+            </fields>
+            <relations>
+                <relation type="many-to-one" target="rooms" field="room_id">При физическом удалении аудитории её комплектация удаляется каскадно.</relation>
+                <relation type="many-to-one" target="equipment" field="equipment_id">Вид оборудования</relation>
+            </relations>
+        </entity>
+        <entity name="bookings">
+            <entityName>Бронирования</entityName>
+            <fields>
+                <field name="id" type="bigint" nullable="no" primaryKey="yes">Идентификатор</field>
+                <field name="room_id" type="bigint" nullable="no" primaryKey="no">Аудитория</field>
+                <field name="user_id" type="bigint" nullable="no" primaryKey="no">Владелец</field>
+                <field name="starts_at" type="timestamptz" nullable="no" primaryKey="no">Начало встречи</field>
+                <field name="ends_at" type="timestamptz" nullable="no" primaryKey="no">Окончание встречи</field>
+                <field name="attendees" type="integer" nullable="no" primaryKey="no">Число участников</field>
+                <field name="cancelled_at" type="timestamptz" nullable="yes" primaryKey="no">Время отмены</field>
+            </fields>
+            <relations>
+                <relation type="many-to-one" target="users" field="user_id">Владелец брони</relation>
+                <relation type="many-to-one" target="rooms" field="room_id">Забронированная аудитория</relation>
+            </relations>
+        </entity>
+        <entity name="audit_logs">
+            <entityName>Журнал изменений</entityName>
+            <fields>
+                <field name="id" type="bigint" nullable="no" primaryKey="yes">Идентификатор события</field>
+                <field name="user_id" type="bigint" nullable="yes" primaryKey="no">Автор при наличии</field>
+                <field name="table_name" type="text" nullable="no" primaryKey="no">Изменённая таблица</field>
+                <field name="action" type="text" nullable="no" primaryKey="no">Операция SQL</field>
+                <field name="old_data" type="jsonb" nullable="yes" primaryKey="no">Состояние до изменения</field>
+                <field name="new_data" type="jsonb" nullable="yes" primaryKey="no">Состояние после изменения</field>
+                <field name="created_at" type="timestamptz" nullable="no" primaryKey="no">Момент записи</field>
+            </fields>
+            <relations>
+                <relation type="many-to-one" target="users" field="user_id">Автор изменения. При удалении пользователя ссылка обнуляется.</relation>
+            </relations>
+        </entity>
+        <entity name="schema_migrations">
+            <entityName>Применённые миграции</entityName>
+            <fields>
+                <field name="version" type="integer" nullable="no" primaryKey="yes">Номер применённой версии схемы</field>
+            </fields>
+        </entity>
+    </dataModel>
+    <transactions>
+        <transaction id="TX1" name="Обновление схемы" kind="explicit">
+            <operation>migrate получает pg_advisory_xact_lock, проверяет schema_migrations, выполняет недостающие SQL-файлы и записывает их версии.</operation>
+            <success>Все новые версии фиксируются вместе.</success>
+            <failure>Ошибка откатывает изменения текущего запуска. Ранее применённые версии сохраняются.</failure>
+        </transaction>
+        <transaction id="TX2" name="Регистрация и вход" kind="explicit">
+            <operation>При регистрации создаётся пользователь. При обоих сценариях удаляются истёкшие сессии и создаётся новая сессия.</operation>
+            <success>После фиксации сервер устанавливает cookie.</success>
+            <failure>При ошибке откатываются изменения, в том числе создание нового аккаунта.</failure>
+        </transaction>
+        <transaction id="TX3" name="Создание аудитории" kind="explicit">
+            <operation>roomChange передаёт ID администратора через set_config на время транзакции. Создаются аудитория и строки оснащения.</operation>
+            <success>Аудитория и комплект доступны вместе.</success>
+            <failure>При неверном оборудовании новая аудитория не сохраняется.</failure>
+        </transaction>
+        <transaction id="TX4" name="Изменение оснащения" kind="explicit">
+            <operation>roomChange задаёт автора. SELECT FOR UPDATE блокирует строку аудитории. После проверки набор оборудования заменяется целиком.</operation>
+            <success>Новое оснащение доступно в каталоге и поиске.</success>
+            <failure>При ошибке прежний набор и история остаются без изменений.</failure>
+        </transaction>
+        <transaction id="TX5" name="Мягкое удаление" kind="explicit">
+            <operation>roomChange задаёт автора. UPDATE заполняет deleted_at у действующей аудитории.</operation>
+            <success>Каталог скрывает аудиторию, история броней сохраняется.</success>
+            <failure>Если строка отсутствует, операция завершается с 404 без изменений.</failure>
+        </transaction>
+        <transaction id="TX6" name="Бронирование" kind="explicit">
+            <operation>SELECT FOR UPDATE блокирует строку аудитории до конца транзакции. После проверки вместимости INSERT проходит проверку ограничения EXCLUDE.</operation>
+            <success>Сохраняются бронь и событие журнала, сервер возвращает 201.</success>
+            <failure>При пересечении PostgreSQL возвращает 23P01 для bookings_no_overlap. Транзакция откатывается, клиент получает 409.</failure>
+        </transaction>
+        <transaction id="TX7" name="Отмена брони" kind="statement">
+            <operation>Один условный UPDATE меняет cancelled_at для активной брони владельца. Триггер пишет в журнал в рамках того же изменения.</operation>
+            <success>При отсутствии изменённых строк отдельный SELECT отличает повторную отмену от отсутствия доступной записи.</success>
+            <failure>Ошибка записи в журнал откатывает UPDATE. Чужая или отсутствующая бронь даёт 404.</failure>
+        </transaction>
+    </transactions>
+    <technologyStack>
+        <backend>Go 1.24+, net/http</backend>
+        <database>PostgreSQL 16 с расширением btree_gist</database>
+        <orm>GORM с драйвером PostgreSQL</orm>
+        <deployment>Docker Compose запускает PostgreSQL. Приложение запускается командой go run . и обслуживает веб-интерфейс по адресу http://127.0.0.1:8088.</deployment>
+    </technologyStack>
+</technicalSpecification>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172c2a">
+  <title>Аудитории · bookingDB</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="/" aria-label="bookingDB, главная">
+        <span class="brand-mark" aria-hidden="true"></span>
+        bookingDB
+      </a>
+      <nav aria-label="Разделы">
+        <a href="#search">Поиск</a>
+        <a href="#bookings">Мои брони</a>
+        <a href="#admin" id="admin-link" hidden>Управление аудиториями</a>
+      </nav>
+      <div class="profile"><span id="who"></span><button class="button" id="logout" hidden>Выйти</button></div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <form id="auth" class="search-fields admin-form" method="post">
+      <label>Логин<input name="login" maxlength="40" autocomplete="username" required></label>
+      <label>Пароль<input type="password" name="password" minlength="8" placeholder="От 8 символов" autocomplete="current-password" required></label>
+      <button value="login" class="button button-search">Войти</button>
+      <button value="register" class="button button-outline">Зарегистрироваться</button>
+      <p class="notice notice-error" id="auth-error" role="alert" hidden></p>
+    </form>
+    <section class="search-panel" id="search" aria-labelledby="page-title">
+      <div class="heading">
+        <h1 id="page-title">Найти аудиторию</h1>
+        <p>Пн–сб с 08:00 до 19:00 по Москве. Воскресенье — выходной.</p>
+      </div>
+      <form id="search-form">
+        <div class="extras"><label>Корпус <select id="building"><option value="">Все корпуса</option></select></label>
+          <div><strong>Оборудование</strong><div id="filters" class="choices"></div></div></div>
+        <div class="search-fields slot-fields">
+          <label>Дата <input id="booking-date" type="date" required></label>
+          <div class="time-range">
+            <label>Начало <input id="starts-at" type="time" min="08:00" max="18:59" required></label>
+            <label>Окончание <input id="ends-at" type="time" min="08:01" max="19:00" required></label>
+          </div>
+          <label>Участники <input id="attendees" type="number" min="1" value="4" required></label>
+          <button type="submit" class="button button-search">Найти свободные</button>
+        </div>
+        <p id="slot-error" role="status" hidden></p>
+      </form>
+    </section>
+
+    <noscript><p class="notice notice-error">Для поиска и бронирования включите JavaScript.</p></noscript>
+    <p id="notice" class="notice" role="status" hidden></p>
+
+    <section class="section" aria-labelledby="rooms-title">
+      <div class="section-heading">
+        <h2 id="rooms-title">Свободные аудитории</h2>
+        <span id="room-count" class="count" hidden></span>
+      </div>
+      <p id="rooms-status" class="empty" role="status">Загружаем аудитории…</p>
+      <div id="room-list" class="room-list"></div>
+    </section>
+
+    <section class="section bookings-section" id="bookings" aria-labelledby="bookings-title">
+      <div class="section-heading">
+        <h2 id="bookings-title">Мои брони</h2>
+        <span class="bookings-user" id="bookings-user"></span>
+      </div>
+      <p id="bookings-status" class="empty" role="status">Загружаем брони…</p>
+      <ul class="booking-list" id="booking-list"></ul>
+    </section>
+
+    <section class="section" id="admin" aria-labelledby="admin-title" hidden>
+      <div class="section-heading">
+        <h2 id="admin-title">Управление аудиториями</h2>
+      </div>
+      <form class="admin-form search-fields" id="admin-form">
+        <label>Корпус <input name="building" type="text" maxlength="120" required></label>
+        <label>Номер аудитории <input name="number" type="text" maxlength="30" required></label>
+        <label>Число мест <input name="capacity" type="number" min="1" max="2147483647" required></label>
+        <button type="submit" class="button button-search">Добавить аудиторию</button>
+        <div class="wide"><strong>Оборудование, шт.</strong><div class="choices" id="new-gear"></div></div>
+      </form>
+      <p class="notice" id="admin-notice" role="status" hidden></p>
+      <p class="empty" id="admin-status" role="status" hidden></p>
+      <ul class="booking-list" id="admin-room-list"></ul>
+      <div class="section-heading section"><h2>Журнал изменений</h2><button class="button button-outline" id="refresh">Обновить</button></div>
+      <p>Последние 100 изменений. Нажмите на запись, чтобы посмотреть данные.</p>
+      <div id="journal"></div>
+    </section>
+  </main>
+
+  <template id="room-template">
+    <article class="room-card">
+      <div class="room-card-main">
+        <span class="room-number" aria-hidden="true"></span>
+        <div>
+          <h3 class="room-name"></h3>
+          <p class="room-building"></p><p class="equipment"></p>
+        </div>
+      </div>
+      <div class="room-card-footer">
+        <span class="room-capacity"></span>
+        <button type="button" class="button button-outline">Забронировать</button>
+      </div>
+    </article>
+  </template>
+
+  <template id="booking-template">
+    <li class="booking-row">
+      <div class="booking-details">
+        <h3 class="booking-name"></h3>
+        <p class="booking-time"></p>
+      </div>
+      <span class="booking-state"></span>
+      <button type="button" class="button button-outline">Отменить</button>
+    </li>
+  </template>
+
+  <template id="admin-room-template">
+    <li class="admin-room-row">
+      <div class="booking-details">
+        <h3 class="room-name"></h3>
+        <p class="room-capacity"></p>
+      </div>
+      <button type="button" class="button button-outline button-delete">Удалить</button>
+    </li>
+  </template>
+</body>
+</html>
